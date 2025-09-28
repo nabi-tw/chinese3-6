@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>單字練習アプリ（描摹等15語）</title>
+  <style>
+    :root{--bg:#f3f4f6;--card:#ffffff;--accent:#2563eb;--muted:#6b7280}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Noto Sans CJK JP",sans-serif;background:var(--bg);color:#111827}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{width:100%;max-width:880px;background:var(--card);border-radius:12px;box-shadow:0 8px 30px rgba(2,6,23,0.08);padding:28px}
+    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .progress{color:var(--muted);font-size:13px}
+
+    .main-area{display:grid;grid-template-columns:1fr;gap:18px}
+    @media (max-width:900px){.main-area{grid-template-columns:1fr;}}
+
+    .card-inner{border-radius:10px;border:1px solid #e6e9ee;padding:20px}
+    .word{font-size:48px;font-weight:700;letter-spacing:0.02em}
+    .pron{font-size:22px;color:#374151;margin-top:6px}
+
+    .answer{margin-top:14px;padding:12px;background:#f8fafc;border-radius:8px;border:1px dashed #e6eefb}
+    .label{font-weight:600;margin-bottom:6px}
+
+    .controls{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}
+    .btn{padding:9px 12px;border-radius:8px;border:0;cursor:pointer;font-weight:600}
+    .btn:active{transform:translateY(1px)}
+    .btn-ghost{background:#f3f4f6}
+    .btn-primary{background:var(--accent);color:#fff}
+    .btn-accent{background:#10b981;color:#fff}
+    .small{font-size:13px;padding:7px 9px;border-radius:7px}
+
+    .side{display:flex;flex-direction:column;gap:12px}
+    .side .box{background:#fff;border-radius:8px;padding:12px;border:1px solid #eef2ff}
+    .meta{font-size:13px;color:var(--muted)}
+
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+
+    .kbd{display:inline-block;background:#111827;color:#fff;padding:2px 6px;border-radius:6px;font-size:12px;margin-left:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="application" aria-label="單字練習アプリ">
+      <header>
+        <h1>單字練習 — 描摹 等（HTML版）</h1>
+        <div class="progress" id="progress">0 / 0</div>
+      </header>
+
+      <div class="main-area">
+        <section>
+          <div class="card-inner">
+            <div class="word" id="word">—</div>
+            <div class="pron" id="pron">—</div>
+
+            <div id="answerArea" class="answer" aria-live="polite">
+              <div id="answerHint">回答を表示するには「顯示答案」ボタンかスペースキーを押してください。</div>
+              <div id="meaningBlock" style="display:none;">
+                <div class="label">意味（日本語）</div>
+                <div id="meaningText"></div>
+                <div style="height:10px"></div>
+                <div class="label">例文（繁體字）</div>
+                <div id="exampleText" style="white-space:pre-wrap"></div>
+              </div>
+            </div>
+
+            <div class="controls">
+              <div style="display:flex;gap:8px;align-items:center">
+                <button class="btn btn-ghost" id="prevBtn" title="前の単語">◀ 上一題</button>
+                <button class="btn btn-primary" id="toggleBtn" title="回答を表示/非表示">顯示答案</button>
+                <button class="btn btn-ghost" id="nextBtn" title="次の単語">下一題 ▶</button>
+              </div>
+
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-accent small" id="shuffleBtn" title="ランダム順">隨機排序</button>
+                <button class="btn btn-ghost small" id="resetBtn" title="リセット">重設</button>
+              </div>
+            </div>
+
+            <footer>
+              ヒント: ← → 切換、空白鍵 顯示/隱藏答案。キーボード操作をサポート。
+              <span class="kbd">Space</span>
+            </footer>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // データ（繁體字と注音）
+    const DATA = [
+      { word: "描摹", pronunciation: "ㄇㄧㄠˊ ㄇㄛˊ", meaning: "（絵や文字を）なぞる、写し取る（トレースする）", example: "老師請學生描摹名畫的線條以練習筆法。" },
+      { word: "描紅", pronunciation: "ㄇㄧㄠˊ ㄏㄨㄥˊ", meaning: "（書道や漢字学習で）下書きをなぞって書く練習（描紅）", example: "小朋友透過描紅逐漸熟悉筆畫順序與書寫姿勢。" },
+      { word: "呈報", pronunciation: "ㄔㄥˊ ㄅㄠˋ", meaning: "（上位へ）報告・提出する（公式に知らせる）", example: "請在今天下午五點前將調查結果整理完畢並呈報上級單位。" },
+      { word: "呈現", pronunciation: "ㄔㄥˊ ㄒㄧㄢˋ", meaning: "（事実・現象が）表れる・示される・呈示される", example: "這份報告清楚地呈現了市場需求在過去半年的顯著變化。" },
+      { word: "得逞", pronunciation: "ㄉㄜˊ ㄔㄥˇ", meaning: "（悪事などが）思い通りになる、付け上がる", example: "別讓騙子得逞，大家遇到可疑電話要先詢問並提高警覺。" },
+      { word: "周到", pronunciation: "ㄓㄡ ㄉㄠˋ", meaning: "気配りが行き届いている、周到である", example: "你這次為活動做的安排非常周到，讓參加者感到很安心。" },
+      { word: "凋萎", pronunciation: "ㄉㄧㄠ ㄨㄟˇ", meaning: "（植物が）しおれる、萎れる", example: "連續的乾旱與高溫使花園裡的花朵逐漸凋萎，需要立即灌溉和遮陽。" },
+      { word: "凋零", pronunciation: "ㄉㄧㄠ ㄌㄧㄥˊ", meaning: "（葉が）散り落ちる・衰退する（しおれ落ちる）", example: "秋風吹過，古樹的葉子在枝頭上逐漸凋零，街道顯得格外蕭瑟。" },
+      { word: "結實", pronunciation: "ㄐㄧㄝˊ ㄕˊ", meaning: "（物が）丈夫でしっかりしている／（果実が）實が詰まっている（がっしり）", example: "這種木材結實耐用，做成的桌椅可以用很多年。" },
+      { word: "結巴", pronunciation: "ㄐㄧㄝˊ ㄅㄚ", meaning: "どもる、吃音がある", example: "他因為緊張而有點結巴，請大家耐心等他把話說完。" },
+      { word: "結冤", pronunciation: "ㄐㄧㄝˊ ㄩㄢ", meaning: "（不当に）冤をかけられる／冤屈を負う（冤罪に遭う）", example: "多年後才查明真相，他這才得以平反，不再被人錯誤地結冤。" },
+      { word: "省思", pronunciation: "ㄕㄥˇ ㄙ", meaning: "省みること、内省すること（振り返って考える）", example: "這次專案的失誤讓團隊一起省思流程中的漏洞並提出改進建議。" },
+      { word: "砝碼", pronunciation: "ㄈㄚˇ ㄇㄚˇ", meaning: "分銅（はかりのおもり）；比喩的に交渉上の有利な要素", example: "實驗室裡的砝碼必須定期校正，否則測量結果會出現系統性誤差。" },
+      { word: "鈔票", pronunciation: "ㄔㄠ ㄆㄧㄠˋ", meaning: "紙幣（お札）", example: "他到提款機領出數張鈔票，準備付攤位的餐費。" },
+      { word: "優恤", pronunciation: "ㄧㄡ ㄒㄩˋ", meaning: "（行政などの）慰問・救済金（優恤金）", example: "政府決定發放優恤金給受災家庭，以協助他們度過短期生活困難。" }
+    ];
+
+    let items = [...DATA];
+    let idx = 0;
+    let show = false;
+
+    const wordEl = document.getElementById('word');
+    const pronEl = document.getElementById('pron');
+    const progressEl = document.getElementById('progress');
+    const answerHint = document.getElementById('answerHint');
+    const meaningBlock = document.getElementById('meaningBlock');
+    const meaningText = document.getElementById('meaningText');
+    const exampleText = document.getElementById('exampleText');
+    
+
+    function render() {
+      const cur = items[idx];
+      wordEl.textContent = cur.word;
+      pronEl.textContent = cur.pronunciation;
+      progressEl.textContent = (idx + 1) + ' / ' + items.length;
+
+
+      if (show) {
+        answerHint.style.display = 'none';
+        meaningBlock.style.display = 'block';
+        meaningText.textContent = cur.meaning;
+        exampleText.textContent = cur.example;
+      } else {
+        answerHint.style.display = '';
+        meaningBlock.style.display = 'none';
+      }
+    }
+
+    function toggleAnswer() {
+      show = !show;
+      // update button label
+      document.getElementById('toggleBtn').textContent = show ? '隱藏答案' : '顯示答案';
+      render();
+    }
+
+    function next() {
+      idx = (idx + 1) % items.length;
+      show = false;
+      document.getElementById('toggleBtn').textContent = '顯示答案';
+      render();
+    }
+    function prev() {
+      idx = (idx - 1 + items.length) % items.length;
+      show = false;
+      document.getElementById('toggleBtn').textContent = '顯示答案';
+      render();
+    }
+
+    function shuffle() {
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      idx = 0; show = false; document.getElementById('toggleBtn').textContent = '顯示答案'; render();
+    }
+
+    function resetAll() {
+      items = [...DATA]; idx = 0; show = false; document.getElementById('toggleBtn').textContent = '顯示答案'; render();
+    }
+
+    document.getElementById('nextBtn').addEventListener('click', next);
+    document.getElementById('prevBtn').addEventListener('click', prev);
+    document.getElementById('toggleBtn').addEventListener('click', toggleAnswer);
+    document.getElementById('shuffleBtn').addEventListener('click', shuffle);
+    document.getElementById('resetBtn').addEventListener('click', resetAll);
+
+    // keyboard support
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); toggleAnswer(); }
+      else if (e.key === 'ArrowRight') next();
+      else if (e.key === 'ArrowLeft') prev();
+    });
+
+    // initial render
+    render();
+  </script>
+</body>
+</html>
